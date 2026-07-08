@@ -1,0 +1,35 @@
+<!--is page ko boilerplate.ejs layout ke andar render karo -->
+<% layout('/layout/boilerplate') -%>
+
+    <div class="row">
+
+        <div class="col-8 offset-2">
+                   <br>
+            <h3>Log in  for Wonderlust</h3>
+
+            <form action="/login" method="POST" class="needs-validation" novalidate>
+                <div class="row">
+                    <div class="mb-3 ">
+                        <label for="username" class="form-label">Username</label>
+                        <input name="user[username]" placeholder="Enter username" class="form-control" required />
+                        <div class="invalid-feedback">
+                            Please enter a username.
+                        </div>
+                    </div>
+
+
+                     <div class="mb-3 ">
+                        <label for="password" class="form-label">Password</label>
+                        <input name="user[password]" type="password" placeholder="Enter your password" class="form-control" required />
+                        <div class="invalid-feedback">
+                            Please enter a password.
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Log In</button>
+
+                </div>
+            </form>
+
+        </div>
+
+    </div>
