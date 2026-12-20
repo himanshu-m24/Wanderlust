@@ -4,7 +4,7 @@ Full-stack travel listing and review platform built with Node.js, Express 5, Mon
 
 ## Live Demo
 - https://wanderlust-hc3j.onrender.com *(Free tier — may take ~30–60s to wake up after inactivity)*
-- **Try it:** Create a free account at `/signup` to add/edit/delete your own listings and post reviews.
+- **Demo Account:** Username: `demo` | Password: `Demo@1234` *(or create your own account at `/signup`)*
 
 ## Tech Stack
 Node.js (`>=20.19.0`), Express 5, MongoDB Atlas, Mongoose, EJS, Bootstrap 5, Passport.js, Cloudinary, Multer, Joi
