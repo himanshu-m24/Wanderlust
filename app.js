@@ -1,152 +1,123 @@
 const crypto = require("crypto");
 global.crypto = crypto;
+
+if (process.env.NODE_ENV !== "production") {
+  require("dotenv").config();
+}
+
 const express = require("express");
-engine = require("ejs-mate");
-const app = express();
+const engine = require("ejs-mate");
 const mongoose = require("mongoose");
 const path = require("path");
-const wrapAsync = require("./utils/wrapAsync");
-const ExpressError = require("./utils/ExpressError");
 const methodOverride = require("method-override");
-const { listingSchema, reviewSchema } = require("./schema");
-const flash = require('connect-flash');
-const session =require("express-session");
+const flash = require("connect-flash");
+const session = require("express-session");
 const passport = require("passport");
 const LocalStrategy = require("passport-local");
-const User = require("./models/user");
 const MongoStore = require("connect-mongo").default;
 
+const User = require("./models/user");
+
+const isProduction = process.env.NODE_ENV === "production";
+const rawAtlasUrl = (process.env.ATLAS_URL || "").trim();
+const dbUrl = rawAtlasUrl || (isProduction ? "" : "mongodb://127.0.0.1:27017/wanderlust");
+if (!dbUrl) {
+  console.error("FATAL: ATLAS_URL environment variable is required in production.");
+  process.exit(1);
+}
+
+const sessionSecret = (process.env.SECRET || "").trim();
+if (!sessionSecret) {
+  console.error("FATAL: SECRET environment variable is required.");
+  process.exit(1);
+}
+
+let port = 3000;
+const rawPort = process.env.PORT;
+if (rawPort !== undefined && String(rawPort).trim() !== "") {
+  const parsedPort = Number(String(rawPort).trim());
+  if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
+    console.error(`FATAL: Invalid PORT value "${rawPort}". Expected an integer between 1 and 65535.`);
+    process.exit(1);
+  }
+  port = parsedPort;
+}
+
+const app = express();
 app.engine("ejs", engine);
-const review= require("./models/review")
-const Listing = require("./models/listing");
-const { wrap } = require("module");
-
-
 app.use(methodOverride("_method"));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, "public")));
-
-app.set("views", path.join(__dirname, "views"));
+app.set("views", path.join(__dirname, "Views"));
 app.set("view engine", "ejs");
 
-app.use(express.static(path.join(__dirname, "public")));
-
-// index.js
-require('dotenv').config()
-// or import 'dotenv/config' // for esm
-if (process.env.NODE_ENV !=='production') {
-  require('dotenv').config();
-}
-console.log(`Hello ${process.env.CLOUD_NAME}`); // Hello root
-console.log(`API Key: ${process.env.CLOUD_API_KEY}`);
-console.log(`API Secret: ${process.env.CLOUD_API_SECRET}`);
-
-main()
-  .then(() => console.log("Connected to MongoDB"))
-  .catch((err) => console.log(err));
-
-async function main() {
-  await mongoose.connect("mongodb+srv://quantam2024_db_yash:OY20n4iDYG0YFy9a@cluster0.f61xwjm.mongodb.net/?appName=Cluster0");
-  
-}
-
-const store= MongoStore.create({
-  mongoUrl: "mongodb+srv://quantam2024_db_yash:OY20n4iDYG0YFy9a@cluster0.f61xwjm.mongodb.net/?appName=Cluster0",
-  touchAfter: 24 * 60 * 60,
-  crypto:{
-    secret: process.env.SECRET
+async function start() {
+  try {
+    await mongoose.connect(dbUrl);
+    console.log("Connected to MongoDB");
+  } catch (err) {
+    console.error("FATAL: Failed to connect to MongoDB:", err.message);
+    process.exit(1);
   }
-})
 
-store.on("error", function(e){  
-  console.error("Session store error:", e);
-});
-
-const sessionOptions = {
-  store: store,
-  secret: process.env.SECRET,
-  resave: false,
- saveUninitialized: true, 
-  cookies :{
-
-    expires: Date.now() + 1000 * 60 * 60 * 24 * 7, // 1 week
-   maxAge: 1000 * 60 * 60 * 24 * 7,
-    httpOnly: true
-  }
-}
- 
-app.use(session(sessionOptions));
-app.use(flash());
-app.use(passport.initialize());
-app.use(passport.session());
-passport.use(new LocalStrategy(User.authenticate()));
-
-passport.serializeUser(User.serializeUser());
-passport.deserializeUser(User.deserializeUser())
-
-
-app.use((req,res,next)=>{
-   res.locals.successMsg = req.flash("success");
-   res.locals.errorMsg = req.flash("error");
-   res.locals.currentUser = req.user;
-   next();
-})
-
-let validateListing=(req, res, next) => {
-  let { error } = listingSchema.validate(req.body);
-  
-  if (error) {
-let errMsg = error.details.map((el) => el.message).join(",");
-    throw new ExpressError(400, errMsg);
-  }else {
-    next();
-  }
-};
-
-let validateReview=(req, res, next) => {
-  let { error } = reviewSchema.validate(req.body);  
-  if (error) {
-    let errMsg = error.details.map((el) => el.message).join(",");
-    throw new ExpressError(400, errMsg);
-  }else {
-    next();
-  }
-};
-
-app.use("/listing", require("./route/listing"));
-app.use("/listing/:id/reviews", require("./route/review"));
-app.use("/", require("./route/user"));
-
-
-
-app.get("/demouser", async (req, res) => {
-
-  let fakeuser = new User({
-    username: "demouser",
-    email: "yash@123.in"
+  const store = MongoStore.create({
+    mongoUrl: dbUrl,
+    touchAfter: 24 * 60 * 60,
+    crypto: {
+      secret: sessionSecret,
+    },
   });
 
-  
-// user save karo + password hash karo + authentication setup karo
-  let registeredUser = await User.register(fakeuser, "demopassword"
-  );
+  store.on("error", (err) => {
+    console.error("Session store error:", err.message);
+  });
 
-  res.send(registeredUser);
-});
+  const sessionOptions = {
+    store,
+    secret: sessionSecret,
+    resave: false,
+    saveUninitialized: true,
+    cookie: {
+      maxAge: 1000 * 60 * 60 * 24 * 7,
+      httpOnly: true,
+    },
+  };
 
+  app.use(session(sessionOptions));
+  app.use(flash());
+  app.use(passport.initialize());
+  app.use(passport.session());
+  passport.use(new LocalStrategy(User.authenticate()));
+  passport.serializeUser(User.serializeUser());
+  passport.deserializeUser(User.deserializeUser());
 
- 
-app.use((req,res)=>{
- res.status(404).send("Page not found");
+  app.use((req, res, next) => {
+    res.locals.successMsg = req.flash("success");
+    res.locals.errorMsg = req.flash("error");
+    res.locals.currentUser = req.user;
+    next();
+  });
 
-});
+  app.get("/", (req, res) => {
+    res.redirect("/listing");
+  });
 
+  app.use("/listing", require("./route/listing"));
+  app.use("/listing/:id/reviews", require("./route/review"));
+  app.use("/", require("./route/user"));
 
-app.use((err, req, res, next) => {
-  let { statuscode = 500, message = "something went wrong" } = err;
-  res.status(statuscode).render("listing/error.ejs", { message });
-});
+  app.use((req, res) => {
+    res.status(404).send("Page not found");
+  });
 
-app.listen(3000, () => {
-  console.log("Server is running on port 3000");
-});
+  app.use((err, req, res, next) => {
+    const { statuscode = 500, message = "something went wrong" } = err;
+    res.status(statuscode).render("listing/error.ejs", { message });
+  });
+
+  app.listen(port, () => {
+    console.log(`Server is running on port ${port}`);
+  });
+}
+
+start();

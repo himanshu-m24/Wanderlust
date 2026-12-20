@@ -33,7 +33,7 @@ router.route("/:id")
 .delete(isLoggedIn, isOwner, wrapAsync(listingController.deleteListing));
 
 // create routes
-router.post("/post", upload.single('listing[image]'), validateListing, wrapAsync(listingController.createListing));
+router.post("/post", isLoggedIn, upload.single('listing[image]'), validateListing, wrapAsync(listingController.createListing));
 
 // edit routes
 router.get("/:id/edit", isLoggedIn, isOwner, wrapAsync(listingController.editListing));

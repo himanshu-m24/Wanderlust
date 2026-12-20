@@ -1,2 +1,5 @@
 node_modules/
 .env
+server_out.log
+server_debug.log
+cookies.txt
