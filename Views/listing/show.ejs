@@ -14,7 +14,7 @@
             <img src="<%= listing.image.url %>" class="card-img-top show-img" alt="Image">
 
             <div class="card-body">
-                <h5 class="card-title"> Owned by:<%= listing.owner.username %>
+                <h5 class="card-title"> Owned by: <%= listing.owner ? listing.owner.username : "Unknown" %>
                 </h5>
                 <p class="card-text">
                     <br />
@@ -33,7 +33,7 @@
 
         </div>
 
-        <% if(currentUser && currentUser._id.equals(listing.owner._id)) { %>
+        <% if(currentUser && listing.owner && currentUser._id.equals(listing.owner._id)) { %>
             <div class="d-flex gap-3 offset-3 mt-3 mb-3">
 
                 <a href="/listing/<%= listing._id %>/edit" class="btn btn-danger">
@@ -95,7 +95,7 @@
 
                                         <div class="card-body">
                                             <h5 class="card-title">
-                                                <%= review.author.username %>
+                                                <%= review.author ? review.author.username : "Anonymous" %>
                                             </h5>
                                             <p class="starability-result card-text" data-rating="<%= review.rating %>"></p>
                                             <p class="card-text"><%= review.rating %> stars</p>
